@@ -35,7 +35,7 @@ const recorder = () => {
   const log = [];
   const target = {globalAlpha:1};
   const ctx = new Proxy(target, {
-    get:(t,key)=>key==='log'?log:key in t?t[key]:key==='measureText'?()=>({width:100}):/Gradient|Pattern/.test(String(key))?()=>({addColorStop(){}}):(...args)=>{log.push(`${String(key)}(${args.map(a=>typeof a==='number'?a.toFixed(3):String(a)).join(',')})`);return undefined},
+    get:(t,key)=>key==='log'?log:key in t?t[key]:key==='measureText'?()=>({width:100}):/Gradient|Pattern/.test(String(key))?()=>{log.push('NEW '+String(key));return {addColorStop(){}}}:(...args)=>{log.push(`${String(key)}(${args.map(a=>typeof a==='number'?a.toFixed(3):String(a)).join(',')})`);return undefined},
     set:(t,key,value)=>{t[key]=value;log.push(`${String(key)}=${typeof value==='number'?value.toFixed(3):value}`);return true},
   });
   return ctx;
@@ -235,4 +235,20 @@ test('long runs keep animation state bounded (no growth across 3000 ticks with c
       assert.ok(e.fx.ghosts.length<=FX.MAX_GHOSTS);assert.ok(e.fx.enemySlots<=e.enemies.length+1);
     }
   });e.destroy();
+});
+
+test('M8 restyle: gradients are built once per context and reused every frame (no per-frame allocation growth)',()=>{
+  const ctx=recorder(),skin=SKINS[0];
+  const frame=(i)=>{
+    for(const kind of KINDS){const fx=new FX.AnimationFx().enemy(i);Object.assign(fx,{face:1,shotAge:9,landAge:9,freeAge:9,trapAge:0,fury:0});
+      drawEnemyArt(ctx,enemy({kind,id:i,timer:2+i/60}),fx,{scale:1.18,calm:false,animTime:i/60,px:400,py:300});}
+    drawHeroArt(ctx,{hero:'vesper',skin,x:50,y:50,scale:1,time:i/60,pose:'run',runPhase:i/5});
+    drawHeroArt(ctx,{hero:'jade',skin:SKINS[2],x:90,y:50,scale:1,time:i/60,pose:'idle'});
+    drawWidowArt(ctx,{x:480,y:300,vx:0,vy:0,age:i/60,phase:'chase',phaseTimer:1,lungeAngle:0,hp:2,maxHp:3},new FX.AnimationFx(),false,()=>{});
+  };
+  frame(1);frame(2);frame(3);
+  const created=ctx.log.filter(l=>l.startsWith('NEW')).length;
+  assert.ok(created>10&&created<80,`expected a bounded set of cached gradients, got ${created}`);
+  ctx.log.length=0;for(let i=4;i<40;i++)frame(i);
+  assert.equal(ctx.log.filter(l=>l.startsWith('NEW')).length,0,'no new gradients after the first frames');
 });
