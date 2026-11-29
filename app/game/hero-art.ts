@@ -1,4 +1,5 @@
 import type { HeroId, SkinDefinition } from "./content";
+import { lin, newStore, rad, tones, type GradStore } from "./sprite-style";
 import { blinkAmount, breathe, fidgetAmount, fidgetLook } from "./animation-fx";
 
 export type HeroPose = "idle" | "run" | "jump" | "fall" | "throw" | "hurt" | "cheer";
@@ -19,6 +20,8 @@ export type HeroMotion = {
 };
 export type HeroArtOptions = { hero:HeroId; skin:SkinDefinition; x:number; y:number; scale:number; time:number } & HeroMotion;
 
+const STORES=new Map<string,GradStore>();
+const storeFor=(id:string)=>{let s=STORES.get(id);if(!s){s=newStore();STORES.set(id,s)}return s};
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 
 function heart(c:CanvasRenderingContext2D,x:number,y:number,size:number,color:string){
@@ -45,6 +48,8 @@ export function drawHeroArt(c:CanvasRenderingContext2D,o:HeroArtOptions){
   const squash=clamp((o.squash??0)+hopSquash,-.4,.6);
   const accent=hitFlash?"#FFFFFF":skin.accent,secondary=skin.secondary,glass=skin.bubble;
   const dark=hitFlash?"#FFE9F7":hero==="vesper"?"#130B18":"#081A3A",outline="#03040A",shine="#FFD6F1";
+  const G=storeFor(skin.id),acc=tones(skin.accent),sec=tones(skin.secondary),dk=tones(hero==="vesper"?"#130B18":"#081A3A");
+  const base=o.ghost?.35:1;
   const air=pose==="jump"||pose==="fall",hurt=pose==="hurt";
   const bob=pose==="run"?-Math.abs(Math.sin(run))*(calm?1.4:2.6):pose==="idle"?Math.sin(time*2.6)*(calm?.6:1.3):pose==="cheer"?-hop*(calm?3:9):0;
   const breath=pose==="idle"&&!calm?breathe(time):0;                    // chest rise and fall
@@ -71,10 +76,11 @@ export function drawHeroArt(c:CanvasRenderingContext2D,o:HeroArtOptions){
   else if(hurt){mid=[-10,20+Math.sin(time*26)*3];tip=[-22,10+Math.sin(time*31)*5]}
   else if(pose==="run"){mid=[-12,18+wave*4];tip=[-27,12+Math.sin(run+2.1)*7]}
   else{mid=[-11,21];tip=[-23,9+wave*2]}
-  c.strokeStyle=outline;c.lineWidth=12;c.beginPath();c.moveTo(4,10);c.bezierCurveTo(-2,20,mid[0],mid[1],tip[0],tip[1]);c.stroke();
-  c.strokeStyle=accent;c.lineWidth=7;c.stroke();
+  c.strokeStyle=accent;c.globalAlpha=base*.22;c.lineWidth=17;c.beginPath();c.moveTo(4,10);c.bezierCurveTo(-2,20,mid[0],mid[1],tip[0],tip[1]);c.stroke();c.globalAlpha=base;
+  c.strokeStyle=outline;c.lineWidth=12;c.stroke();
+  c.strokeStyle=hitFlash?accent:lin(G,c,"tail",0,8,0,34,acc.hi,acc.base,acc.lo);c.lineWidth=7;c.stroke();
   c.strokeStyle=glass;c.globalAlpha*=.6;c.lineWidth=2.5;c.beginPath();c.moveTo(2,12);c.quadraticCurveTo(mid[0],mid[1]-3,tip[0]+3,tip[1]);c.stroke();c.globalAlpha=o.ghost?.35:1;
-  c.fillStyle=secondary;c.beginPath();c.moveTo(tip[0]+2,tip[1]);c.lineTo(tip[0]-8,tip[1]-8);c.lineTo(tip[0]-10,tip[1]+6);c.closePath();c.fill();
+  c.fillStyle=lin(G,c,"tip",-30,-2,-10,16,sec.hi,sec.lo);c.beginPath();c.moveTo(tip[0]+2,tip[1]);c.lineTo(tip[0]-8,tip[1]-8);c.lineTo(tip[0]-10,tip[1]+6);c.closePath();c.fill();
 
   // ---- back arm ----
   let bh:[number,number];
@@ -86,13 +92,15 @@ export function drawHeroArt(c:CanvasRenderingContext2D,o:HeroArtOptions){
   else if(hurt)bh=[-15,-12+Math.sin(time*24)*2];
   else bh=[-11,4+Math.sin(time*2.6)*.8];
   c.strokeStyle=outline;c.lineWidth=8;c.beginPath();c.moveTo(-7,-6);c.lineTo(bh[0],bh[1]);c.stroke();
-  c.strokeStyle=accent;c.lineWidth=4.5;c.stroke();c.fillStyle=shine;c.fillRect(bh[0]-3,bh[1]-2,6,5);
+  c.strokeStyle=hitFlash?accent:acc.lo;c.lineWidth=4.5;c.stroke();c.fillStyle=shine;c.fillRect(bh[0]-3,bh[1]-2,6,5);c.fillStyle=acc.hi;c.fillRect(bh[0]-3,bh[1]-2,6,1.5);
 
   // ---- torso / dress ----
   c.fillStyle=outline;c.beginPath();c.moveTo(-12,-11);c.lineTo(12,-11);c.lineTo(16,13);c.lineTo(-15,13);c.closePath();c.fill();
-  c.fillStyle=dark;c.beginPath();c.moveTo(-9,-9);c.lineTo(9,-9);c.lineTo(13,11);c.lineTo(-12,11);c.closePath();c.fill();
+  c.strokeStyle=accent;c.globalAlpha=base*.2;c.lineWidth=6;c.beginPath();c.moveTo(-9,-9);c.lineTo(9,-9);c.lineTo(13,11);c.lineTo(-12,11);c.closePath();c.stroke();c.globalAlpha=base;
+  c.fillStyle=hitFlash?dark:lin(G,c,"dress",-12,-9,13,11,dk.hi,dk.base,dk.deep);c.beginPath();c.moveTo(-9,-9);c.lineTo(9,-9);c.lineTo(13,11);c.lineTo(-12,11);c.closePath();c.fill();
   c.strokeStyle=accent;c.lineWidth=2.5;c.stroke();
-  c.fillStyle=secondary;c.beginPath();c.moveTo(-7,-6);c.lineTo(2,-1);c.lineTo(9,-7);c.lineTo(6,8);c.lineTo(-6,8);c.closePath();c.fill();
+  c.fillStyle=hitFlash?secondary:lin(G,c,"chest",-7,-7,9,8,sec.hi,sec.base,sec.lo);c.beginPath();c.moveTo(-7,-6);c.lineTo(2,-1);c.lineTo(9,-7);c.lineTo(6,8);c.lineTo(-6,8);c.closePath();c.fill();
+  c.strokeStyle=acc.hi;c.globalAlpha=base*.55;c.lineWidth=1.2;c.beginPath();c.moveTo(-8,-8);c.lineTo(-11,9);c.stroke();c.globalAlpha=base;
   c.strokeStyle=shine;c.globalAlpha*=.6;c.lineWidth=2;c.beginPath();c.moveTo(-8,10);c.lineTo(9,10);c.stroke();c.globalAlpha=o.ghost?.35:1;
   if(hero==="vesper"){heart(c,1,3,4.5,shine);heart(c,1,3,2.6,accent)}
   else{c.fillStyle=shine;c.beginPath();c.moveTo(1,-1);c.lineTo(4,4);c.lineTo(-2,4);c.closePath();c.fill()}
@@ -100,16 +108,18 @@ export function drawHeroArt(c:CanvasRenderingContext2D,o:HeroArtOptions){
   // ---- head ----
   const hx=2+(fid?look2*.8:0),hy=-21+(pose==="run"&&!calm?Math.sin(run*2+1)*.8:0)-breath*.3+(fid?Math.sin(time*3.4)*.6*fid:0);
   c.fillStyle=outline;c.beginPath();c.arc(hx,hy,15,0,Math.PI*2);c.fill();
-  c.fillStyle=dark;c.beginPath();c.arc(hx,hy,12.5,0,Math.PI*2);c.fill();c.strokeStyle=accent;c.lineWidth=2.5;c.stroke();
+  c.strokeStyle=accent;c.globalAlpha=base*.25;c.lineWidth=6;c.beginPath();c.arc(hx,hy,12.5,0,Math.PI*2);c.stroke();c.globalAlpha=base;
+  c.fillStyle=hitFlash?dark:rad(G,c,"head",hx-4,hy-5,1,hx,hy,14,dk.hi,dk.base,dk.deep);c.beginPath();c.arc(hx,hy,12.5,0,Math.PI*2);c.fill();c.strokeStyle=accent;c.lineWidth=2.5;c.stroke();
+  c.strokeStyle=acc.hi;c.globalAlpha=base*.5;c.lineWidth=1.3;c.beginPath();c.arc(hx,hy,10.5,Math.PI*1.1,Math.PI*1.45);c.stroke();c.globalAlpha=base;
 
   // hair / crest streams back with speed and in the air
   const drift=-(speed*4+(air?4:0))+Math.sin(time*9)*(pose==="run"?1.5:.6);
   if(hero==="vesper"){
-    c.fillStyle=accent;c.beginPath();c.moveTo(hx-11,hy-6);
+    c.fillStyle=hitFlash?accent:lin(G,c,"crest",hx-11,hy-21,hx+10,hy-5,acc.hi,acc.base,acc.lo);c.beginPath();c.moveTo(hx-11,hy-6);
     c.lineTo(hx-9+drift*.4,hy-18);c.lineTo(hx-4,hy-10);c.lineTo(hx+drift*.7,hy-21);c.lineTo(hx+4,hy-10);c.lineTo(hx+8+drift,hy-17);c.lineTo(hx+10,hy-5);c.closePath();c.fill();
     c.strokeStyle=accent;c.lineWidth=3;c.beginPath();c.moveTo(hx-11,hy-2);c.quadraticCurveTo(hx-18+drift,hy+4+wave,hx-16+drift*1.4,hy+12+wave*2);c.stroke();
   }else{
-    c.fillStyle=secondary;c.strokeStyle=outline;c.lineWidth=2;
+    c.fillStyle=hitFlash?secondary:lin(G,c,"fin",hx-19,hy-8,hx+17,hy+3,sec.hi,sec.base,sec.lo);c.strokeStyle=outline;c.lineWidth=2;
     c.beginPath();c.moveTo(hx-9,hy-8);c.lineTo(hx-19,hy-2);c.lineTo(hx-9,hy+3);c.closePath();c.fill();c.stroke();
     c.beginPath();c.moveTo(hx+9,hy-8);c.lineTo(hx+17,hy-3);c.lineTo(hx+9,hy+2);c.closePath();c.fill();c.stroke();
     c.strokeStyle=secondary;c.lineWidth=3;
@@ -132,7 +142,7 @@ export function drawHeroArt(c:CanvasRenderingContext2D,o:HeroArtOptions){
     const look=(pose==="run"||air?2:1)+(fid?Math.round(look2*1.5):0);
     const eh=7*(1-blink*.88),ey=hy-5+(7-eh)*.55;
     c.fillStyle=shine;c.fillRect(hx-7,ey,6,eh);c.fillRect(hx+3,ey,6,eh);
-    c.fillStyle=secondary;if(blink<.6){c.fillRect(hx-5+look,hy-3,2.5,3.5);c.fillRect(hx+5+look,hy-3,2.5,3.5)}
+    c.fillStyle=secondary;if(blink<.6){c.fillRect(hx-5+look,hy-3,2.5,3.5);c.fillRect(hx+5+look,hy-3,2.5,3.5);c.fillStyle="#FFFFFF";c.fillRect(hx-5+look,hy-3,1,1);c.fillRect(hx+5+look,hy-3,1,1)}
     c.strokeStyle=outline;c.lineWidth=2;c.beginPath();c.moveTo(hx-8,hy-7);c.lineTo(hx-2,hy-6);c.moveTo(hx+3,hy-6);c.lineTo(hx+9,hy-7);c.stroke();
     c.fillStyle="#FF72BC";c.globalAlpha*=.6;c.fillRect(hx-9,hy+3,3,2);c.fillRect(hx+7,hy+3,3,2);c.globalAlpha=o.ghost?.35:1;
     if(throwT>.3){c.fillStyle=outline;c.beginPath();c.arc(hx+2,hy+6,2.2,0,Math.PI*2);c.fill()}
@@ -149,7 +159,8 @@ export function drawHeroArt(c:CanvasRenderingContext2D,o:HeroArtOptions){
   else if(hurt)fh=[16,-12+Math.sin(time*24+2)*2];
   else fh=[11,4+Math.sin(time*2.6+1)*.8];
   c.strokeStyle=outline;c.lineWidth=8;c.beginPath();c.moveTo(7,-6);c.lineTo(fh[0],fh[1]);c.stroke();
-  c.strokeStyle=accent;c.lineWidth=4.5;c.stroke();c.fillStyle=shine;c.fillRect(fh[0]-3,fh[1]-2,6,5);
+  c.strokeStyle=hitFlash?accent:acc.base;c.lineWidth=4.5;c.stroke();c.strokeStyle=acc.hi;c.globalAlpha=base*.55;c.lineWidth=1.3;c.beginPath();c.moveTo(7,-7.5);c.lineTo(fh[0],fh[1]-1.5);c.stroke();c.globalAlpha=base;
+  c.fillStyle=shine;c.fillRect(fh[0]-3,fh[1]-2,6,5);c.fillStyle=acc.hi;c.fillRect(fh[0]-3,fh[1]-2,6,1.5);
   if(throwT>.45){c.globalAlpha*=.55+throwT*.45;spark(c,fh[0]+6,fh[1]+1,4+throwT*3,glass);spark(c,fh[0]+6,fh[1]+1,2,shine);c.globalAlpha=o.ghost?.35:1}
 
   // celebration sparkles orbit the hero; a hit sends out a brief shock ring
